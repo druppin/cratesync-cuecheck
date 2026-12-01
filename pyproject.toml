@@ -1,0 +1,18 @@
+[project]
+name = "cratekeeper-replace"
+version = "0.1.0"
+description = "Swap a better file in for a Mixxx track and keep its hot cues, grid and loops, shifted or flagged"
+license = "GPL-2.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "mixxx-harness @ git+https://github.com/druppin/mixxx-harness@v0.7.1",
+    "numpy>=1.26",
+]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cratekeeper_replace"]

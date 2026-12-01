@@ -1,0 +1,71 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from cratekeeper_replace import align
+
+TH = align.Thresholds()
+
+
+def ffmpeg(*args):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class Check(unittest.TestCase):
+    """Made from one source: seeded noise aligns unambiguously."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = Path(tempfile.mkdtemp())
+        src = cls.dir / "src.wav"
+        ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=40:c=pink:r=48000:seed=7", "-ac", "2", str(src))
+        cls.old = cls.dir / "old.mp3"
+        ffmpeg("-i", str(src), "-b:a", "320k", str(cls.old))
+        cls.reencode = cls.dir / "reencode.mp3"
+        ffmpeg("-i", str(cls.old), "-b:a", "192k", str(cls.reencode))
+        cls.silence = cls.dir / "silence.mp3"
+        ffmpeg("-i", str(src), "-af", "adelay=500|500", "-b:a", "320k", str(cls.silence))
+        cls.edit = cls.dir / "edit.mp3"  # 5 s cut from the middle: a different edit
+        ffmpeg("-i", str(src), "-af", "aselect='not(between(t,15,20))',asetpts=N/SR/TB", "-b:a", "320k", str(cls.edit))
+        cls.skip = cls.dir / "skip.mp3"  # 50 ms dropped at 31 s
+        ffmpeg("-i", str(src), "-filter_complex", "[0]atrim=0:31[a];[0]atrim=31.05,asetpts=PTS-STARTPTS[b];"
+               "[a][b]concat=n=2:v=0:a=1", "-b:a", "320k", str(cls.skip))
+        cls.other = cls.dir / "other.mp3"  # same length, different audio
+        ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=40:c=pink:r=48000:seed=8", "-ac", "2", "-b:a", "320k", str(cls.other))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir)
+
+    def test_check(self):
+        kept = align.check(str(self.old), str(self.reencode), TH)
+        self.assertEqual(kept.kind, "kept", kept)
+        shifted = align.check(str(self.old), str(self.silence), TH)
+        self.assertEqual(shifted.kind, "shifted", shifted)
+        self.assertAlmostEqual(shifted.offset, 0.5, delta=0.002)
+        self.assertEqual(align.check(str(self.old), str(self.edit), TH).kind, "no_match")
+        other = align.check(str(self.old), str(self.other), TH)
+        self.assertEqual(other.kind, "no_match", other)
+        self.assertIn("confident", other.reason)
+        self.assertEqual(align.check(str(self.dir / "gone.mp3"), str(self.old), TH).kind, "no_match")
+
+    def test_a_short_decode_at_the_end_is_fine(self):
+        """A decode that ends before probe's length shortens the last slice."""
+        real = align.decode
+        short = lambda p, s, start=0.0: real(p, s, start)[:-5000] if p == str(self.old) else real(p, s, start)
+        with mock.patch.object(align, "decode", short):
+            r = align.check(str(self.old), str(self.reencode), TH)
+        self.assertEqual(r.kind, "kept", r)
+
+    def test_a_late_skip_is_no_match(self):
+        r = align.check(str(self.old), str(self.skip), TH)
+        self.assertEqual(r.kind, "no_match", r)
+        self.assertIn("skips", r.reason)
+
+
+if __name__ == "__main__":
+    unittest.main()

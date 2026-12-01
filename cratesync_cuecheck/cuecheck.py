@@ -23,8 +23,8 @@ import math
 import os
 import subprocess
 
-from cratekeeper_replace import align
-from cratekeeper_replace.align import Result, Thresholds, check, probe  # noqa: F401 (callers use cuecheck.X)
+from cratesync_cuecheck import align
+from cratesync_cuecheck.align import Result, Thresholds, check, probe  # noqa: F401 (callers use cuecheck.X)
 from mixxx_harness import db
 from mixxx_harness.mods import log_action
 

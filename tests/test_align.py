@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from cratekeeper_replace import align
+from cratesync_cuecheck import align
 
 TH = align.Thresholds()
 

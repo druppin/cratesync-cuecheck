@@ -7,8 +7,8 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "cratekeeper-replace"
-version = "0.1.0"
+name = "cratesync-cuecheck"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "mixxx-harness" },

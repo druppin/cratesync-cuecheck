@@ -1,12 +1,12 @@
 [project]
 name = "cratesync-cuecheck"
-version = "0.2.0"
+version = "0.3.0"
 description = "Swap a better file in for a Mixxx track and keep its hot cues, grid and loops, shifted or flagged"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
-    "mixxx-harness @ git+https://github.com/druppin/mixxx-harness@v0.7.1",
+    "cratekeeper @ git+https://github.com/druppin/cratekeeper@v0.8.0",
     "mutagen>=1.47",
     "numpy>=1.26",
 ]

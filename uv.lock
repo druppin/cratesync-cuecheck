@@ -7,11 +7,16 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "cratekeeper"
+version = "0.8.0"
+source = { git = "https://github.com/druppin/cratekeeper?rev=v0.8.0#b83ea81e458410ffe7048de1f7de8ff8b8792446" }
+
+[[package]]
 name = "cratesync-cuecheck"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
-    { name = "mixxx-harness" },
+    { name = "cratekeeper" },
     { name = "mutagen" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -19,15 +24,10 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "mixxx-harness", git = "https://github.com/druppin/mixxx-harness?rev=v0.7.1" },
+    { name = "cratekeeper", git = "https://github.com/druppin/cratekeeper?rev=v0.8.0" },
     { name = "mutagen", specifier = ">=1.47" },
     { name = "numpy", specifier = ">=1.26" },
 ]
-
-[[package]]
-name = "mixxx-harness"
-version = "0.7.1"
-source = { git = "https://github.com/druppin/mixxx-harness?rev=v0.7.1#f88e349a8244b522f3a974796974b381f9cc3739" }
 
 [[package]]
 name = "mutagen"

@@ -7,7 +7,7 @@ shifted (leading silence, a different encoder), moved by the offset, also across
 sample-rate change; a different edit or a file that doesn't line up, left alone and flagged
 for you. All Mixxx access goes through [Cratekeeper](https://github.com/druppin/cratekeeper).
 
-**Status: 0.2.0, a library, not a mod yet.** The cue check from cratesync, and the inbox's
+**Status: 0.3.0, a library, not a mod yet.** The cue check from cratesync, and the inbox's
 reading side (`inbox.py`). Next: an inbox folder that any source (a downloads folder, Soulseek, your own
 scripts) drops files and a small JSON manifest into, and this as a Cratekeeper mod that
 processes it. The plan: cratesync's `docs/split.md`.

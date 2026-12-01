@@ -10,7 +10,7 @@ from pathlib import Path
 from mutagen.id3 import ID3, TXXX
 
 from cratesync_cuecheck import inbox
-from mixxx_harness import testing
+from cratekeeper import testing
 
 ID, OTHER = "4uLU6hMCjMI75M1A2tKUQC", "19poZuON2Tkeo6Jp3A6hza"
 

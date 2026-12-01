@@ -25,8 +25,8 @@ import subprocess
 
 from cratesync_cuecheck import align
 from cratesync_cuecheck.align import Result, Thresholds, check, probe  # noqa: F401 (callers use cuecheck.X)
-from mixxx_harness import db
-from mixxx_harness.mods import log_action
+from cratekeeper import db
+from cratekeeper.mods import log_action
 
 NEEDS_MARKING = "_needs marked"  # your crate for new downloads (chosen 2026-11-10)
 REANALYZE = "_reanalyze"  # analyse these in Mixxx: waveform and ReplayGain are stale (2026-11-14)
@@ -123,7 +123,7 @@ class Analysis:
 
 def handle(ctx, group: list[dict], music_root: str, th: Thresholds, locks: dict | None = None) -> dict | None:
     """Apply one track's check_cues changes (all of them: a redownload retried several
-    times queues several). Call inside `with ctx.write():` (a mixxx-harness session).
+    times queues several). Call inside `with ctx.write():` (a Cratekeeper session).
     A BPM it locks goes into `locks` ({str(row id): UTC lock time}, state.json "bpm_locks"),
     so run.unlock_reanalysed can unlock it once Mixxx has re-analysed the track.
     Returns the report for pe1950, or None (the change stays pending) when Mixxx has no row

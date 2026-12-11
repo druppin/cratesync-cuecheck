@@ -98,3 +98,44 @@ class Dropouts(unittest.TestCase):
         fade = loud * np.clip((3 * r - t) / r, 0, 1)  # fades out over a second into silence
         fade[int(3.1 * r):] = loud[int(3.1 * r):]
         self.assertEqual(align.dropouts(self.write(fade)), [])
+
+    def song(self, secs=12, level=20000):
+        import numpy as np
+        t = np.arange(secs * 48000)
+        return level * np.sin(2 * np.pi * 220 * t / 48000)
+
+    @staticmethod
+    def smeared_hole(a, at, split=False):
+        import numpy as np
+        s = int(at * 48000)
+        a[s:s + 1008] = 60 * np.sin(np.arange(1008))  # 21 ms smear, then 29 ms of zero, 3 ms smear
+        a[s + 1008:s + 2400] = 0
+        if split:  # MP3 noise splits the zero core into pieces: still one hole
+            a[s + 1500:s + 1504] = 40
+        a[s + 2400:s + 2544] = 60 * np.sin(np.arange(144))
+
+    def test_many_clean_holes_all_count(self):  # Naibu - Achille: one every 13 s; no cap on clean ones
+        a = self.song()
+        for at in (1, 3, 5, 7, 9, 11):
+            a[at * 48000:at * 48000 + 960] = 0
+        self.assertEqual(align.dropouts(self.write(a)), [1.0, 3.0, 5.0, 7.0, 9.0, 11.0])
+
+    def test_a_split_smeared_hole_is_one(self):
+        a = self.song()
+        self.smeared_hole(a, 6, split=True)
+        self.assertEqual(align.dropouts(self.write(a)), [6.02])
+
+    def test_a_smeared_hole_by_quiet_music_needs_the_song_start(self):
+        a = self.song(level=3000)  # below smeared_loud: a quiet passage, not a cut
+        self.smeared_hole(a, 6)
+        self.assertEqual(align.dropouts(self.write(a)), [])
+        b = self.song(level=3000)
+        self.smeared_hole(b, 1)  # where the stream starts, quiet intros too
+        self.assertEqual(align.dropouts(self.write(b)), [1.02])
+
+    def test_three_smeared_holes_are_the_music_but_clean_ones_still_count(self):
+        a = self.song()
+        for at in (3, 6, 9):
+            self.smeared_hole(a, at)
+        a[11 * 48000:11 * 48000 + 960] = 0  # one clean hole too
+        self.assertEqual(align.dropouts(self.write(a)), [11.0])

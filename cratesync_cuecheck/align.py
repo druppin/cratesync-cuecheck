@@ -165,7 +165,8 @@ class Piecewise:
 
 
 def dropouts(path: str, min_ms: float = 1, edge_s: float = 0.1, ctx_ms: float = 20, loud: int = 1000,
-             quiet: int = 2, smear: int = 64, smear_ms: float = 15) -> list[float]:
+             quiet: int = 2, smear: int = 64, smear_ms: float = 15, smeared_loud: int = 8000,
+             start_s: float = 2.0, merge_s: float = 0.15, music_holes: int = 3) -> list[float]:
     """Seconds where a capture dropout starts: a run of exact digital zero (both channels,
     >= min_ms, not in the first/last edge_s) with loud audio right before and after. Music
     fades into its breaks; these cut off and resume mid-note. Spytify 2 rips from 2026-11-15
@@ -179,7 +180,13 @@ def dropouts(path: str, min_ms: float = 1, edge_s: float = 0.1, ctx_ms: float = 
     was damage). The loud-on-both-sides check keeps song starts and endings out.
     The loud check is measured past the hole's MP3 smear (|sample| <= smear, at most smear_ms a side):
     JOYRYDE - I WARE HOUSE's 43 ms hole at 1:56.45 had a 28.8 ms zero core behind ~11 ms of +-69 smear,
-    so 20 ms from the core reached only 557 (2026-12-11)."""
+    so 20 ms from the core reached only 557 (2026-12-11).
+    Two tiers. A clean hole (loud within ctx_ms of its zero core) counts as before, however many there
+    are. A smeared one (loud only past its smear) is less certain: runs within merge_s are one hole, it
+    needs smeared_loud on both sides (loud is enough in the first start_s, where stream-start dropouts
+    land in quiet intros), and a track with music_holes or more of them is the music's own cuts (Dr. Fresch
+    - Stutter: 9) and none count. Tuned 2026-12-11 on 52 smeared-only library hits checked by ear:
+    28 of 28 real ones kept, 17 of 24 false ones dropped."""
     rate = 48000
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "2", "-ar", str(rate), "-f", "s16le", "-"],
                          capture_output=True, check=True).stdout
@@ -195,11 +202,22 @@ def dropouts(path: str, min_ms: float = 1, edge_s: float = 0.1, ctx_ms: float = 
         return (max(s - reach, 0) + before[-1] + 1 if len(before) else max(s - reach, 0),
                 e + after[0] if len(after) else e + reach)
 
-    found = []
+    clean, smeared = [], []  # smeared: [start, last start, quieter side's loudest past the smear]
     for s, e in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
         if e - s < rate * min_ms / 1000 or s < first or e > last:
             continue
+        if a[max(s - ctx, 0):s].max(initial=0) > loud and a[e:e + ctx].max(initial=0) > loud:
+            clean.append(s)
+            continue
         s2, e2 = out(s, e)
-        if a[max(s2 - ctx, 0):s2].max(initial=0) > loud and a[e2:e2 + ctx].max(initial=0) > loud:
-            found.append(round(s / rate, 2))
-    return found
+        pre, post = a[max(s2 - ctx, 0):s2].max(initial=0), a[e2:e2 + ctx].max(initial=0)
+        if pre > loud and post > loud:
+            if smeared and s - smeared[-1][1] <= merge_s * rate:
+                h = smeared[-1]
+                h[1], h[2] = s, max(h[2], min(pre, post))
+            else:
+                smeared.append([s, s, min(pre, post)])
+    if len(smeared) >= music_holes:
+        smeared = []
+    kept = clean + [h[0] for h in smeared if h[2] >= smeared_loud or h[0] < start_s * rate]
+    return [round(s / rate, 2) for s in sorted(kept)]

@@ -165,7 +165,7 @@ class Piecewise:
 
 
 def dropouts(path: str, min_ms: float = 1, edge_s: float = 0.1, ctx_ms: float = 20, loud: int = 1000,
-             quiet: int = 2) -> list[float]:
+             quiet: int = 2, smear: int = 64, smear_ms: float = 15) -> list[float]:
     """Seconds where a capture dropout starts: a run of exact digital zero (both channels,
     >= min_ms, not in the first/last edge_s) with loud audio right before and after. Music
     fades into its breaks; these cut off and resume mid-note. Spytify 2 rips from 2026-11-15
@@ -176,14 +176,30 @@ def dropouts(path: str, min_ms: float = 1, edge_s: float = 0.1, ctx_ms: float = 
     MP3 leaves +-1 in a short hole (One Of You's was 50 one-sample runs of exact zero).
     edge_s 0.1, not 2: dropouts cluster in a rip's first second, where Spotify's stream starts
     (118 of 1474 library files, 2026-11-23; every one compared against another take or heard
-    was damage). The loud-on-both-sides check keeps song starts and endings out."""
+    was damage). The loud-on-both-sides check keeps song starts and endings out.
+    The loud check is measured past the hole's MP3 smear (|sample| <= smear, at most smear_ms a side):
+    JOYRYDE - I WARE HOUSE's 43 ms hole at 1:56.45 had a 28.8 ms zero core behind ~11 ms of +-69 smear,
+    so 20 ms from the core reached only 557 (2026-12-11)."""
     rate = 48000
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "2", "-ar", str(rate), "-f", "s16le", "-"],
                          capture_output=True, check=True).stdout
-    a = np.frombuffer(raw, np.int16).reshape(-1, 2)
-    zero = np.all(np.abs(a.astype(np.int32)) <= quiet, axis=1).astype(np.int8)
+    a = np.abs(np.frombuffer(raw, np.int16).reshape(-1, 2).astype(np.int32)).max(axis=1)
+    zero = (a <= quiet).astype(np.int8)
     edges = np.diff(np.concatenate(([0], zero, [0])))
     ctx, first, last = int(rate * ctx_ms / 1000), edge_s * rate, len(a) - edge_s * rate
-    return [round(s / rate, 2) for s, e in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1))
-            if e - s >= rate * min_ms / 1000 and s >= first and e <= last
-            and np.abs(a[s - ctx:s]).max() > loud and np.abs(a[e:e + ctx]).max() > loud]
+    reach = int(rate * smear_ms / 1000)
+
+    def out(s, e):  # the hole's edges past its smear
+        before = np.flatnonzero(a[max(s - reach, 0):s] > smear)
+        after = np.flatnonzero(a[e:e + reach] > smear)
+        return (max(s - reach, 0) + before[-1] + 1 if len(before) else max(s - reach, 0),
+                e + after[0] if len(after) else e + reach)
+
+    found = []
+    for s, e in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
+        if e - s < rate * min_ms / 1000 or s < first or e > last:
+            continue
+        s2, e2 = out(s, e)
+        if a[max(s2 - ctx, 0):s2].max(initial=0) > loud and a[e2:e2 + ctx].max(initial=0) > loud:
+            found.append(round(s / rate, 2))
+    return found

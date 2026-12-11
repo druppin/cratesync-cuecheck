@@ -69,3 +69,32 @@ class Check(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Dropouts(unittest.TestCase):
+    def write(self, a):
+        import wave
+        import numpy as np
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        p = d / "x.wav"
+        with wave.open(str(p), "wb") as w:
+            w.setnchannels(2), w.setsampwidth(2), w.setframerate(48000)
+            w.writeframes(np.repeat(a.astype(np.int16)[:, None], 2, axis=1).tobytes())
+        return str(p)
+
+    def test_a_hole_behind_mp3_smear_is_found_and_a_fade_is_not(self):
+        import numpy as np
+        r = 48000
+        t = np.arange(4 * r)
+        loud = (20000 * np.sin(2 * np.pi * 220 * t / r))
+        hole = loud.copy()
+        s = 2 * r
+        hole[s:s + 1008] = 60 * np.sin(np.arange(1008))  # 21 ms smear (past ctx_ms), 29 ms of zero, 3 ms smear
+        hole[s + 1008:s + 2400] = 0
+        hole[s + 2400:s + 2544] = 60 * np.sin(np.arange(144))
+        self.assertEqual(align.dropouts(self.write(hole)), [2.02])
+        self.assertEqual(align.dropouts(self.write(hole), smear=0), [])  # the old check missed it
+        fade = loud * np.clip((3 * r - t) / r, 0, 1)  # fades out over a second into silence
+        fade[int(3.1 * r):] = loud[int(3.1 * r):]
+        self.assertEqual(align.dropouts(self.write(fade)), [])

@@ -1,6 +1,6 @@
 [project]
 name = "cratesync-cuecheck"
-version = "0.3.0"
+version = "0.3.1"
 description = "Swap a better file in for a Mixxx track and keep its hot cues, grid and loops, shifted or flagged"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]

@@ -11,7 +11,7 @@ hot cues on the track's old Mixxx row.
    Every confident slice must agree (a disagreeing one means audio skips in a file); slices below
    `min_confidence` don't count: polyriddim's quiet intro aligned 104 ms off at 0.65 (2026-11-14).
 4. Offset under `keep_ms`: keep the cues. Confident: shift every hot cue by the offset in
-   samples across channels (findings, spike 1) and add the track to Needs Marking.
+   samples, 2 per frame (findings, spike 1) and add the track to Needs Marking.
 5. No match, original missing, or a different sample rate: leave the cues, Needs Marking.
 Every cue change goes to actions.log with old and new positions. Beatgrids aren't touched;
 the row's BPM is locked and it goes to _reanalyze, for a re-analysis that redraws the
@@ -176,19 +176,17 @@ def analyze(job: Job, th: Thresholds) -> Analysis | None:
             result = check(old_path, new_path, th)
     except subprocess.CalledProcessError:  # ffprobe/ffmpeg can't read it (still arriving, or corrupt)
         return None
-    # Cue positions count samples across channels, and Mixxx keeps the count when the file's
+    # Cue positions count samples, and Mixxx keeps the count when the file's
     # rate changes (findings, 2026-11-19: 48 kHz PC rips -> 44.1 kHz homeserver rips moved 303
     # tracks' cues to 1.088x their time). So convert them to the new file's format. The old
     # format comes from the original itself: Mixxx's stored one may already be the new file's.
-    _, new_rate, new_channels = probe(new_path)
+    # Mixxx counts 2 samples per frame whatever the file's channels, mono included (2026-12-29).
+    new_rate, new_channels = probe(new_path)[1], 2
     try:
-        _, rate, channels = probe(old_path) if old_path and os.path.isfile(old_path) else (None, None, None)
+        rate = probe(old_path)[1] if old_path and os.path.isfile(old_path) else None
     except subprocess.CalledProcessError:
-        rate = channels = None
-    if not rate:
-        rate, channels = job.stored_format
-    if not rate or not channels:  # nothing known: leave the positions as they are
-        rate, channels = new_rate, new_channels
+        rate = None
+    rate, channels = rate or job.stored_format[0] or new_rate, 2  # nothing known: leave the positions as they are
     # The original skips (or the take does, though the worker only keeps a take that lines up with
     # another take everywhere): move each position by the offset where it is (2026-11-27).
     piecewise = None
